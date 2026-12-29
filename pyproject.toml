@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cat-bond-wang-transform-pricer"
+version = "0.1.0"
+description = "Catastrophe Bond (ILS) pricer using Wang Transform and Lane spread model on compound Poisson-Pareto losses"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Kai Teng (TurkeyKai)" }]
+
+[project.scripts]
+cat-bond-wang-transform-pricer = "cat_bond.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
