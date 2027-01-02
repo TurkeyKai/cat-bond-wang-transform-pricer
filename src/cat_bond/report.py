@@ -23,12 +23,21 @@ def _spread_svg(quotes: Sequence[CatBondQuote]) -> str:
     return f'<svg viewBox="0 0 {w} {h}" width="100%" xmlns="http://www.w3.org/2000/svg"><rect width="{w}" height="{h}" rx="12" fill="#fffcf8" stroke="#efd8c2"/>{"".join(bars)}</svg>'
 
 
-def generate_html_report(quotes: Sequence[CatBondQuote], output_path: Optional[Path] = None) -> str:
+def generate_html_report(
+    quotes: Sequence[CatBondQuote],
+    briefing: Optional[str] = None,
+    used_lm_studio: bool = False,
+    output_path: Optional[Path] = None,
+) -> str:
     rows = "".join(
         f"<tr><td><strong>{q.tranche_name}</strong></td><td>{q.attachment_prob*100:.2f}%</td><td>{q.expected_loss_pct:.2f}%</td>"
         f"<td><strong>{q.wang_spread_bps:.0f} bps</strong></td><td>{q.lane_spread_bps:.0f} bps</td><td>{q.multiple_to_el:.2f}x</td><td>{q.total_coupon_pct:.2f}%</td></tr>"
         for q in quotes
     )
+    brief_html = ""
+    if briefing:
+        src = "Local LM Studio Live" if used_lm_studio else "Offline Deterministic Fallback"
+        brief_html = f'<div style="margin-top:18px;padding:14px 16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;"><h2>ILS Structuring Memo ({src})</h2><pre style="white-space:pre-wrap;font-family:inherit;margin:0;">{briefing}</pre></div>'
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><title>Catastrophe Bond (ILS) Pricing Report</title>
 <style>
@@ -42,6 +51,7 @@ table{{width:100%;border-collapse:collapse;margin-top:12px;}} th,td{{padding:9px
 {_spread_svg(quotes)}
 <table><thead><tr><th>Tranche</th><th>Attach Prob</th><th>Expected Loss</th><th>Wang Spread</th><th>Lane Spread</th><th>Spread/EL</th><th>Total Coupon</th></tr></thead>
 <tbody>{rows}</tbody></table>
+{brief_html}
 </div></body></html>"""
     if output_path is not None:
         output_path.parent.mkdir(parents=True, exist_ok=True)
