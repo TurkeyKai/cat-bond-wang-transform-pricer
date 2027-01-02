@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+import io
+import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
-from cat_bond import CatBondSpec, demo_cat_bond_tranches, generate_html_report, price_cat_bond, wang_transform_prob
+from cat_bond import (
+    CatBondSpec,
+    demo_cat_bond_tranches,
+    explain_cat_bond_via_lm_studio,
+    generate_html_report,
+    price_cat_bond,
+    wang_transform_prob,
+)
+from cat_bond.cli import main as cli_main
 
 
 class TestCatBond(unittest.TestCase):
@@ -44,6 +56,38 @@ class TestCatBond(unittest.TestCase):
             self.assertTrue(out.exists())
             self.assertIn("<svg", doc)
             self.assertIn("Catastrophe Bond", doc)
+
+    def test_lm_studio_offline_fallback(self) -> None:
+        quotes = [price_cat_bond(t, n_years=1000, seed=5) for t in demo_cat_bond_tranches()]
+        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            txt, live = explain_cat_bond_via_lm_studio(quotes)
+        self.assertFalse(live)
+        self.assertIn("Offline ILS Structuring Note", txt)
+
+    def test_lm_studio_live_mock(self) -> None:
+        quotes = [price_cat_bond(t, n_years=1000, seed=5) for t in demo_cat_bond_tranches()]
+
+        class _Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return None
+
+        payload = json.dumps({"choices": [{"message": {"content": "Senior tranche commands higher EL multiple."}}]}).encode()
+        with patch("urllib.request.urlopen", return_value=_Resp(payload)):
+            txt, live = explain_cat_bond_via_lm_studio(quotes, model="qwen2.5-7b")
+        self.assertTrue(live)
+        self.assertIn("EL multiple", txt)
+
+    def test_cli_with_lm_studio_and_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cat_cli.html"
+            with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+                rc = cli_main(["--years", "500", "--lm-studio", "--report", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(out.exists())
+            self.assertIn("ILS Structuring Memo", out.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
